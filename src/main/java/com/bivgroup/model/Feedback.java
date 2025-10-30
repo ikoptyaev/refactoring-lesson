@@ -1,31 +1,49 @@
 package com.bivgroup.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-@Setter
-@Getter
-@NoArgsConstructor
 @Entity
-@Table(name = "feedbacks")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Feedback {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
     private String userEmail;
+
+    @Column(nullable = false, length = 1000)
     private String message;
-    private String category;
+
+    @Builder.Default
+    private String category = "general";
+
+    @Min(1) @Max(5)
     private Integer rating;
-    private Boolean urgent;
-    private LocalDateTime createdAt;
-    private String status;
+
+    @Builder.Default
+    private Boolean urgent = false;
+
+    @Builder.Default
+    private LocalDateTime createdAt = LocalDateTime.now();
+
+    @Builder.Default
+    private String status = "NEW";
 }

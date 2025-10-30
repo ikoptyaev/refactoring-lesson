@@ -1,9 +1,10 @@
 package com.bivgroup.controller;
 
-import com.bivgroup.model.FeedbackDto;
+import com.bivgroup.model.dto.ApiResponse;
+import com.bivgroup.model.dto.FeedbackDto;
 import com.bivgroup.service.FeedbackService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,41 +18,28 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/feedback")
+@RequiredArgsConstructor
 public class FeedbackController {
-
-    @Autowired
-    private FeedbackService feedbackService;
+    private final FeedbackService service;
 
     @PostMapping
-    public ResponseEntity<String> createFeedback(@RequestBody FeedbackDto feedbackDto) {
-        String result = feedbackService.processFeedback(feedbackDto);
-        if (result.startsWith("ERROR")) {
-            return ResponseEntity.badRequest().body(result);
-        }
-        return ResponseEntity.ok(result);
+    public ApiResponse<Long> create(@Valid @RequestBody FeedbackDto dto) {
+        return ApiResponse.success(service.create(dto), "Created");
     }
 
     @GetMapping
-    public List<FeedbackDto> getAllFeedbacks() {
-        return feedbackService.getAllFeedbacks();
+    public ApiResponse<List<FeedbackDto>> findAll() {
+        return ApiResponse.success(service.findAll(), "Found");
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<FeedbackDto> getFeedbackById(@PathVariable Long id) {
-        FeedbackDto feedback = feedbackService.getFeedbackById(id);
-        if (feedback == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(feedback);
+    public ApiResponse<FeedbackDto> findById(@PathVariable Long id) {
+        return ApiResponse.success(service.findById(id), "Found");
     }
 
     @PutMapping("/{id}/status")
-    public ResponseEntity<String> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> request) {
-        String status = request.get("status");
-        String result = feedbackService.updateFeedbackStatus(id, status);
-        if (result.equals("Feedback not found")) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(result);
+    public ApiResponse<Void> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        service.updateStatus(id, body.get("status"));
+        return ApiResponse.success(null, "Updated");
     }
 }

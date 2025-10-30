@@ -1,17 +1,18 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:feedbackdb
-    username: sa
-    password:
+    url: jdbc:h2:mem:testdb
   jpa:
     hibernate:
       ddl-auto: create-drop
     show-sql: true
+  h2:
+    console:
+      enabled: true
   mail:
-    host: smtp.company.com
+    host: smtp.gmail.com
     port: 587
-    username: admin
-    password: password
+    username: ${EMAIL_USERNAME:test@example.com}
+    password: ${EMAIL_PASSWORD:password}
     properties:
       mail:
         smtp:
@@ -19,5 +20,6 @@ spring:
           starttls:
             enable: true
 
-admin:
-  email: admin@company.com
+logging:
+  level:
+    com.example: INFO
