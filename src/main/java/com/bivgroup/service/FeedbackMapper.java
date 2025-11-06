@@ -13,9 +13,9 @@ public class FeedbackMapper {
         return Feedback.builder()
                 .userEmail(dto.getUserEmail())
                 .message(dto.getMessage())
-                .category(dto.getCategory())
+                .category(dto.getCategory()!=null?dto.getCategory():"general")
                 .rating(dto.getRating())
-                .urgent(dto.getUrgent())
+                .urgent(Boolean.TRUE.equals(dto.getUrgent()))
                 .build();
     }
 
