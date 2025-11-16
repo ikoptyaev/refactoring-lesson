@@ -2,15 +2,10 @@ package com.bivgroup.controller;
 
 import com.bivgroup.model.FeedbackDto;
 import com.bivgroup.service.FeedbackService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
@@ -19,15 +14,16 @@ import java.util.Map;
 @RequestMapping("/api/feedback")
 public class FeedbackController {
 
+    private final FeedbackService feedbackService;
+
     @Autowired
-    private FeedbackService feedbackService;
+    public FeedbackController(FeedbackService feedbackService) {
+        this.feedbackService = feedbackService;
+    }
 
     @PostMapping
-    public ResponseEntity<String> createFeedback(@RequestBody FeedbackDto feedbackDto) {
+    public ResponseEntity<String> createFeedback(@RequestBody @Valid FeedbackDto feedbackDto) {
         String result = feedbackService.processFeedback(feedbackDto);
-        if (result.startsWith("ERROR")) {
-            return ResponseEntity.badRequest().body(result);
-        }
         return ResponseEntity.ok(result);
     }
 
