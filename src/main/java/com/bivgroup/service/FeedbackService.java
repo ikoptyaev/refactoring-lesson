@@ -1,133 +1,79 @@
 package com.bivgroup.service;
 
+import com.bivgroup.dto.FeedbackDto;
+import com.bivgroup.mapper.FeedbackMapper;
 import com.bivgroup.model.*;
 import com.bivgroup.repository.FeedbackRepository;
-import jakarta.mail.internet.MimeMessage;
-import lombok.Value;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.*;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class FeedbackService {
 
-    @Autowired
-    private FeedbackRepository feedbackRepository;
+    private final FeedbackRepository feedbackRepository;
+    private final MailSender mailSender;
+    private final FeedbackValidator feedbackValidator;
+    private final FeedbackMapper feedbackMapper;
+    private final String adminEmail;
 
-    @Autowired
-    private JavaMailSender mailSender;
-
-//    @Value("${admin.email:admin@company.com}")
-    private String adminEmail = "admin@company.com";
+    public FeedbackService(
+            FeedbackRepository feedbackRepository,
+            MailSender mailSender,
+            FeedbackValidator feedbackValidator,
+            FeedbackMapper feedbackMapper,
+            @Value("${admin.email:admin@company.com}") String adminEmail
+    ) {
+        this.feedbackRepository = feedbackRepository;
+        this.mailSender = mailSender;
+        this.feedbackValidator = feedbackValidator;
+        this.feedbackMapper = feedbackMapper;
+        this.adminEmail = adminEmail;
+    }
 
     public String processFeedback(FeedbackDto feedbackDto) {
 
-        if (feedbackDto.getUserEmail() == null || feedbackDto.getUserEmail().isEmpty()) {
-            return "ERROR: Email is required";
-        }
+        feedbackValidator.validate(feedbackDto);
+        var feedback = feedbackMapper.toFeedback(feedbackDto);
 
-        if (!feedbackDto.getUserEmail().contains("@")) {
-            return "ERROR: Invalid email format";
-        }
-
-        if (feedbackDto.getMessage() == null || feedbackDto.getMessage().trim().isEmpty()) {
-            return "ERROR: Message is required";
-        }
-
-        if (feedbackDto.getMessage().length() > 1000) {
-            return "ERROR: Message too long";
-        }
-
-        Feedback feedback = new Feedback();
-        feedback.setUserEmail(feedbackDto.getUserEmail());
-        feedback.setMessage(feedbackDto.getMessage());
-        feedback.setCategory(feedbackDto.getCategory() != null ? feedbackDto.getCategory() : "general");
-        feedback.setRating(feedbackDto.getRating());
-        feedback.setUrgent(feedbackDto.getUrgent() != null ? feedbackDto.getUrgent() : false);
-        feedback.setCreatedAt(LocalDateTime.now());
-        feedback.setStatus("NEW");
-
-
-        Feedback savedFeedback = feedbackRepository.save(feedback);
+        var savedFeedback = feedbackRepository.save(feedback);
 
         // Отправка email
-        if (savedFeedback.getUrgent() || savedFeedback.getRating() != null && savedFeedback.getRating() < 3) {
-            try {
-                MimeMessage message = mailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, true);
-                helper.setTo(adminEmail);
-                helper.setSubject("URGENT Feedback from: " + savedFeedback.getUserEmail());
-
-                String emailContent = "<h1>New Feedback</h1>" +
-                        "<p><strong>From:</strong> " + savedFeedback.getUserEmail() + "</p>" +
-                        "<p><strong>Message:</strong> " + savedFeedback.getMessage() + "</p>" +
-                        "<p><strong>Rating:</strong> " + (savedFeedback.getRating() != null ? savedFeedback.getRating() : "N/A") + "</p>" +
-                        "<p><strong>Urgent:</strong> " + savedFeedback.getUrgent() + "</p>";
-
-                helper.setText(emailContent, true);
-                mailSender.send(message);
-            } catch (Exception e) {
-                System.out.println("Failed to send email: " + e.getMessage());
-            }
+        if (savedFeedback.getUrgent() || savedFeedback.getRating() < 3 && savedFeedback.getRating() >= 0) {
+            mailSender.send(savedFeedback, adminEmail);
         }
 
         // Дополнительная бизнес-логика
-        if (savedFeedback.getRating() != null && savedFeedback.getRating() == 5) {
+        if (savedFeedback.getRating() == 5) {
             // Отправка благодарственного письма
-            try {
-                MimeMessage thankYouMessage = mailSender.createMimeMessage();
-                MimeMessageHelper thankYouHelper = new MimeMessageHelper(thankYouMessage, true);
-                thankYouHelper.setTo(savedFeedback.getUserEmail());
-                thankYouHelper.setSubject("Thank you for your feedback!");
-                thankYouHelper.setText("We appreciate your 5-star rating!", true);
-                mailSender.send(thankYouMessage);
-            } catch (Exception e) {
-                System.out.println("Failed to send thank you email: " + e.getMessage());
-            }
+            mailSender.sendThanksMail(savedFeedback.getUserEmail());
         }
 
         return "SUCCESS: Feedback saved with ID: " + savedFeedback.getId();
     }
 
     public List<FeedbackDto> getAllFeedbacks() {
-        List<Feedback> feedbacks = feedbackRepository.findAll();
-        List<FeedbackDto> result = new ArrayList<>();
+        var feedbacks = feedbackRepository.findAll();
+        var result = new ArrayList<FeedbackDto>();
 
         for (Feedback feedback : feedbacks) {
-            FeedbackDto dto = new FeedbackDto();
-            dto.setUserEmail(feedback.getUserEmail());
-            dto.setMessage(feedback.getMessage());
-            dto.setCategory(feedback.getCategory());
-            dto.setRating(feedback.getRating());
-            dto.setUrgent(feedback.getUrgent());
-            result.add(dto);
+            result.add(feedbackMapper.toFeedbackDto(feedback));
         }
 
         return result;
     }
 
     public FeedbackDto getFeedbackById(Long id) {
-        Optional<Feedback> feedbackOpt = feedbackRepository.findById(id);
-        if (feedbackOpt.isPresent()) {
-            Feedback feedback = feedbackOpt.get();
-            FeedbackDto dto = new FeedbackDto();
-            dto.setUserEmail(feedback.getUserEmail());
-            dto.setMessage(feedback.getMessage());
-            dto.setCategory(feedback.getCategory());
-            dto.setRating(feedback.getRating());
-            dto.setUrgent(feedback.getUrgent());
-            return dto;
-        }
-        return null;
+        var feedbackOpt = feedbackRepository.findById(id);
+        return feedbackOpt.map(feedbackMapper::toFeedbackDto).orElse(null);
     }
 
+    @Transactional
     public String updateFeedbackStatus(Long id, String status) {
-        Optional<Feedback> feedbackOpt = feedbackRepository.findById(id);
+        var feedbackOpt = feedbackRepository.findById(id);
         if (feedbackOpt.isPresent()) {
             Feedback feedback = feedbackOpt.get();
             feedback.setStatus(status);

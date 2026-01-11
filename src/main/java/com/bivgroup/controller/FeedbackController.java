@@ -1,8 +1,9 @@
 package com.bivgroup.controller;
 
-import com.bivgroup.model.FeedbackDto;
+import com.bivgroup.dto.FeedbackDto;
 import com.bivgroup.service.FeedbackService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,13 +18,13 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/feedback")
+@RequiredArgsConstructor
 public class FeedbackController {
 
-    @Autowired
-    private FeedbackService feedbackService;
+    private final FeedbackService feedbackService;
 
     @PostMapping
-    public ResponseEntity<String> createFeedback(@RequestBody FeedbackDto feedbackDto) {
+    public ResponseEntity<String> createFeedback(@Valid @RequestBody FeedbackDto feedbackDto) {
         String result = feedbackService.processFeedback(feedbackDto);
         if (result.startsWith("ERROR")) {
             return ResponseEntity.badRequest().body(result);
@@ -38,7 +39,7 @@ public class FeedbackController {
 
     @GetMapping("/{id}")
     public ResponseEntity<FeedbackDto> getFeedbackById(@PathVariable Long id) {
-        FeedbackDto feedback = feedbackService.getFeedbackById(id);
+        var feedback = feedbackService.getFeedbackById(id);
         if (feedback == null) {
             return ResponseEntity.notFound().build();
         }
@@ -47,8 +48,8 @@ public class FeedbackController {
 
     @PutMapping("/{id}/status")
     public ResponseEntity<String> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> request) {
-        String status = request.get("status");
-        String result = feedbackService.updateFeedbackStatus(id, status);
+        var status = request.get("status");
+        var result = feedbackService.updateFeedbackStatus(id, status);
         if (result.equals("Feedback not found")) {
             return ResponseEntity.notFound().build();
         }
